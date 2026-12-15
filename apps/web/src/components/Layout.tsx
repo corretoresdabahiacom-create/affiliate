@@ -4,6 +4,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useI18n, type MessageKey } from "../i18n";
 import { BrandMark, Icon, type IconName } from "./Icon";
+import { LegalFooter } from "./LegalFooter";
 
 const LOCALE_LABEL: Record<Locale, string> = { "pt-BR": "Português", "en-US": "English", es: "Español (beta)" };
 
@@ -162,9 +163,7 @@ export function Layout() {
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8 sm:py-10">
         <Outlet />
       </main>
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-500 sm:px-8">
-        {t("app.disclaimer")} · <NavLink className="underline" to="/privacy">{t("legal.privacy")}</NavLink> · <NavLink className="underline" to="/terms">{t("legal.terms")}</NavLink>
-      </footer>
+      <LegalFooter className="mx-auto max-w-6xl px-4 pb-8 sm:px-8" />
     </div>
   );
 }

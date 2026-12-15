@@ -1,16 +1,17 @@
-import type { Locale } from "@ai/shared";
+import { TERMS_VERSION, type Locale } from "@ai/shared";
 
 /**
  * Texto-base de Privacidade e Termos, escrito a partir do que o sistema realmente faz.
  * É um modelo: o operador deve revisá-lo com assessoria jurídica antes da operação comercial (docs/SECURITY.md).
  * {operator} e {contact} vêm do administrador (/api/legal).
  */
-export interface LegalSection { h: string; p: string[] }
+export interface LegalSection { h: string; p: string[]; /** Âncora para links diretos, como /terms#reembolso. */ id?: string }
 export interface LegalDoc { title: string; updated: string; sections: LegalSection[] }
-export const LEGAL_UPDATED = "2026-11-17";
+/** Mesma data da versão que o usuário aceita no login (TERMS_VERSION). */
+export const LEGAL_UPDATED = TERMS_VERSION;
 
 const privacyPt: LegalDoc = {
-  title: "Política de Privacidade", updated: "Atualizada em 17/11/2026",
+  title: "Política de Privacidade", updated: "Atualizada em 14/12/2026",
   sections: [
     { h: "1. Quem é o responsável", p: ["O controlador dos seus dados é {operator}. Contato para assuntos de privacidade: {contact}."] },
     { h: "2. Quais dados tratamos", p: [
@@ -41,7 +42,7 @@ const privacyPt: LegalDoc = {
   ],
 };
 const termsPt: LegalDoc = {
-  title: "Termos de Uso", updated: "Atualizados em 17/11/2026",
+  title: "Termos de Uso", updated: "Atualizados em 14/12/2026",
   sections: [
     { h: "1. O que é o serviço", p: ["Ferramenta de inteligência e gestão para afiliados, operada por {operator}. Não somos rede de afiliados, corretora nem intermediamos pagamentos entre você e os programas. Contato: {contact}."] },
     { h: "2. Sem promessa de ganhos", p: ["Pontuações, simulações e recomendações são estimativas e não garantem aprovação em programas, vendas ou ganhos. Comissão estimada não é aprovada, e aprovada não é paga. Um clique não é uma venda."] },
@@ -54,14 +55,21 @@ const termsPt: LegalDoc = {
     ] },
     { h: "5. Integrações e publicação", p: ["As integrações agem em seu nome e só com a sua autorização. Nada é publicado ou alterado nas lojas sem revisão e aprovação humana. Dados oficiais nunca são substituídos automaticamente."] },
     { h: "6. Planos e pagamentos", p: ["Preços, limites e período de teste são definidos pelo operador e podem mudar para períodos futuros. Pagamentos são confirmados manualmente. Sem pagamento após o vencimento e a carência, a conta volta ao plano Free e seus dados são mantidos. Você pode cancelar a qualquer momento."] },
-    { h: "7. Uso aceitável", p: ["Não abuse do serviço, não tente burlar limites, não acesse dados de outras pessoas e não use o sistema para atividades ilegais."] },
-    { h: "8. Encerramento", p: ["Você pode excluir a conta quando quiser. Podemos suspender contas que violem estes termos."] },
-    { h: "9. Responsabilidade e lei aplicável", p: ["Na máxima extensão permitida em lei, o serviço é fornecido no estado em que se encontra. Aplica-se a legislação brasileira."] },
+    { id: "reembolso", h: "7. Cancelamento e reembolso", p: [
+      "Você cancela em Plano e assinatura > Cancelar ao fim do período. O plano continua até a data de fim mostrada na tela e depois a conta volta ao plano Free, com seus dados mantidos. Não há cobrança automática: cada período só começa depois do pagamento confirmado.",
+      "Direito de arrependimento: em até 7 dias corridos da primeira contratação de um plano pago, você pode desistir e receber de volta o valor integral pago (art. 49 do Código de Defesa do Consumidor).",
+      "Depois desse prazo, o cancelamento vale para os períodos seguintes e o período já pago não é devolvido, salvo falha do serviço que impeça o uso ou outra hipótese prevista em lei.",
+      "Para pedir reembolso, escreva para {contact} a partir do e-mail da sua conta, informando o plano e a data do pagamento. Respondemos em até 10 dias úteis e a devolução é feita pelo mesmo meio usado no pagamento.",
+    ] },
+    { h: "8. Uso aceitável", p: ["Não abuse do serviço, não tente burlar limites, não acesse dados de outras pessoas e não use o sistema para atividades ilegais."] },
+    { h: "9. Encerramento", p: ["Você pode excluir a conta quando quiser. Podemos suspender contas que violem estes termos."] },
+    { h: "10. Responsabilidade e lei aplicável", p: ["Na máxima extensão permitida em lei, o serviço é fornecido no estado em que se encontra. Aplica-se a legislação brasileira."] },
+    { h: "11. Mudanças nestes termos", p: ["Se estes termos ou a Política de Privacidade mudarem de forma relevante, pediremos que você os aceite de novo no próximo acesso. A data de atualização aparece no topo."] },
   ],
 };
 
 const privacyEn: LegalDoc = {
-  title: "Privacy Policy", updated: "Updated 2026-11-17",
+  title: "Privacy Policy", updated: "Updated 2026-12-14",
   sections: [
     { h: "1. Who is responsible", p: ["The controller of your data is {operator}. Privacy contact: {contact}."] },
     { h: "2. What data we process", p: [
@@ -92,7 +100,7 @@ const privacyEn: LegalDoc = {
   ],
 };
 const termsEn: LegalDoc = {
-  title: "Terms of Use", updated: "Updated 2026-11-17",
+  title: "Terms of Use", updated: "Updated 2026-12-14",
   sections: [
     { h: "1. What the service is", p: ["An intelligence and management tool for affiliates, operated by {operator}. We are not an affiliate network or broker and we do not handle payments between you and the programs. Contact: {contact}."] },
     { h: "2. No earnings promise", p: ["Scores, simulations and recommendations are estimates and do not guarantee program approval, sales or earnings. An estimated commission is not approved, and approved is not paid. A click is not a sale."] },
@@ -105,14 +113,21 @@ const termsEn: LegalDoc = {
     ] },
     { h: "5. Integrations and publishing", p: ["Integrations act on your behalf and only with your authorization. Nothing is published or changed in stores without human review and approval. Official data is never replaced automatically."] },
     { h: "6. Plans and payments", p: ["Prices, limits and the trial period are set by the operator and may change for future periods. Payments are confirmed manually. With no payment after expiry and the grace period, the account returns to the Free plan and your data is kept. You may cancel at any time."] },
-    { h: "7. Acceptable use", p: ["Do not abuse the service, bypass limits, access other people's data or use the system for unlawful activity."] },
-    { h: "8. Termination", p: ["You may delete your account whenever you like. We may suspend accounts that breach these terms."] },
-    { h: "9. Liability and governing law", p: ["To the maximum extent permitted by law the service is provided as is. Brazilian law applies."] },
+    { id: "reembolso", h: "7. Cancellation and refunds", p: [
+      "You cancel under Plan and subscription > Cancel at period end. The plan stays active until the end date shown on screen and the account then returns to the Free plan, with your data kept. There is no automatic charging: each period only starts after the payment is confirmed.",
+      "Right of withdrawal: within 7 calendar days of first subscribing to a paid plan you may withdraw and get the full amount paid back (art. 49 of the Brazilian Consumer Protection Code).",
+      "After that period, cancellation applies to the following periods and the period already paid is not refunded, except for a service failure that prevents use or another case provided by law.",
+      "To request a refund, write to {contact} from your account email, stating the plan and the payment date. We reply within 10 business days and refund through the same payment method.",
+    ] },
+    { h: "8. Acceptable use", p: ["Do not abuse the service, bypass limits, access other people's data or use the system for unlawful activity."] },
+    { h: "9. Termination", p: ["You may delete your account whenever you like. We may suspend accounts that breach these terms."] },
+    { h: "10. Liability and governing law", p: ["To the maximum extent permitted by law the service is provided as is. Brazilian law applies."] },
+    { h: "11. Changes to these terms", p: ["If these terms or the Privacy Policy change materially, we will ask you to accept them again at your next sign-in. The update date is shown at the top."] },
   ],
 };
 
 const privacyEs: LegalDoc = {
-  title: "Política de Privacidad", updated: "Actualizada el 17/11/2026",
+  title: "Política de Privacidad", updated: "Actualizada el 14/12/2026",
   sections: [
     { h: "1. Quién es el responsable", p: ["El responsable de tus datos es {operator}. Contacto de privacidad: {contact}."] },
     { h: "2. Qué datos tratamos", p: [
@@ -143,7 +158,7 @@ const privacyEs: LegalDoc = {
   ],
 };
 const termsEs: LegalDoc = {
-  title: "Términos de Uso", updated: "Actualizados el 17/11/2026",
+  title: "Términos de Uso", updated: "Actualizados el 14/12/2026",
   sections: [
     { h: "1. Qué es el servicio", p: ["Herramienta de inteligencia y gestión para afiliados, operada por {operator}. No somos una red de afiliados ni un corredor, y no intermediamos pagos entre tú y los programas. Contacto: {contact}."] },
     { h: "2. Sin promesa de ganancias", p: ["Las puntuaciones, simulaciones y recomendaciones son estimaciones y no garantizan aprobación en programas, ventas ni ganancias. Una comisión estimada no es aprobada, y aprobada no es pagada. Un clic no es una venta."] },
@@ -156,9 +171,16 @@ const termsEs: LegalDoc = {
     ] },
     { h: "5. Integraciones y publicación", p: ["Las integraciones actúan en tu nombre y solo con tu autorización. Nada se publica ni se cambia en las tiendas sin revisión y aprobación humana. Los datos oficiales nunca se reemplazan automáticamente."] },
     { h: "6. Planes y pagos", p: ["Los precios, límites y el período de prueba los define el operador y pueden cambiar para períodos futuros. Los pagos se confirman manualmente. Sin pago tras el vencimiento y la gracia, la cuenta vuelve al plan Free y tus datos se conservan. Puedes cancelar en cualquier momento."] },
-    { h: "7. Uso aceptable", p: ["No abuses del servicio, no evites los límites, no accedas a datos de otras personas ni uses el sistema para actividades ilegales."] },
-    { h: "8. Terminación", p: ["Puedes eliminar tu cuenta cuando quieras. Podemos suspender cuentas que incumplan estos términos."] },
-    { h: "9. Responsabilidad y ley aplicable", p: ["En la máxima medida permitida por la ley, el servicio se ofrece tal cual. Se aplica la legislación brasileña."] },
+    { id: "reembolso", h: "7. Cancelación y reembolso", p: [
+      "Cancelas en Plan y suscripción > Cancelar al final del período. El plan sigue activo hasta la fecha de fin que aparece en pantalla y después la cuenta vuelve al plan Free, conservando tus datos. No hay cobro automático: cada período empieza solo después de confirmado el pago.",
+      "Derecho de desistimiento: dentro de los 7 días corridos desde la primera contratación de un plan de pago puedes desistir y recibir de vuelta el importe íntegro pagado (art. 49 del Código de Defensa del Consumidor de Brasil).",
+      "Pasado ese plazo, la cancelación se aplica a los períodos siguientes y el período ya pagado no se devuelve, salvo una falla del servicio que impida usarlo u otro caso previsto por la ley.",
+      "Para pedir un reembolso, escribe a {contact} desde el correo de tu cuenta, indicando el plan y la fecha del pago. Respondemos en un máximo de 10 días hábiles y devolvemos por el mismo medio de pago.",
+    ] },
+    { h: "8. Uso aceptable", p: ["No abuses del servicio, no evites los límites, no accedas a datos de otras personas ni uses el sistema para actividades ilegales."] },
+    { h: "9. Terminación", p: ["Puedes eliminar tu cuenta cuando quieras. Podemos suspender cuentas que incumplan estos términos."] },
+    { h: "10. Responsabilidad y ley aplicable", p: ["En la máxima medida permitida por la ley, el servicio se ofrece tal cual. Se aplica la legislación brasileña."] },
+    { h: "11. Cambios en estos términos", p: ["Si estos términos o la Política de Privacidad cambian de forma relevante, te pediremos que los aceptes de nuevo en tu próximo acceso. La fecha de actualización aparece arriba."] },
   ],
 };
 

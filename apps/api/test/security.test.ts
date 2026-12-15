@@ -14,7 +14,7 @@ async function raw(path: string, o: Opts = {}) {
 const call = async (path: string, o: Opts = {}) => { const r = await raw(path, o); return { status: r.status, body: (await r.json().catch(() => null)) as any, headers: r.headers }; };
 async function login(email: string) {
   const h = (ip: string) => ({ "content-type": "application/json", "x-requested-with": "fetch", "cf-connecting-ip": ip });
-  const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.41.0.${++counter % 250}`), body: JSON.stringify({ email }) }, env);
+  const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.41.0.${++counter % 250}`), body: JSON.stringify({ email, acceptTerms: true }) }, env);
   const token = new URL(((await r1.json()) as any).devLink).searchParams.get("token")!;
   const r2 = await app.request("/api/auth/verify", { method: "POST", headers: h(`10.41.1.${counter % 250}`), body: JSON.stringify({ token }) }, env);
   return r2.headers.get("set-cookie")!.split(";")[0]!;
@@ -96,7 +96,7 @@ describe("cabeçalhos e limites", () => {
 describe("sessão", () => {
   it("o cookie é HttpOnly, SameSite=Lax e a saída invalida o token", async () => {
     const h = (ip: string) => ({ "content-type": "application/json", "x-requested-with": "fetch", "cf-connecting-ip": ip });
-    const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.42.0.${++counter % 250}`), body: JSON.stringify({ email: "cookie-test@example.com" }) }, env);
+    const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.42.0.${++counter % 250}`), body: JSON.stringify({ email: "cookie-test@example.com", acceptTerms: true }) }, env);
     const token = new URL(((await r1.json()) as any).devLink).searchParams.get("token")!;
     const r2 = await app.request("/api/auth/verify", { method: "POST", headers: h(`10.42.1.${counter % 250}`), body: JSON.stringify({ token }) }, env);
     const sc = r2.headers.get("set-cookie")!;
@@ -111,8 +111,8 @@ describe("sessão", () => {
     expect(again.status).toBe(400);
   });
   it("o login não revela se a conta existe", async () => {
-    const a = await call("/api/auth/login", { method: "POST", body: { email: "sec-user@example.com" } });
-    const b = await call("/api/auth/login", { method: "POST", body: { email: "nunca-existiu@example.com" } });
+    const a = await call("/api/auth/login", { method: "POST", body: { email: "sec-user@example.com", acceptTerms: true } });
+    const b = await call("/api/auth/login", { method: "POST", body: { email: "nunca-existiu@example.com", acceptTerms: true } });
     expect(a.status).toBe(b.status);
     expect(Object.keys(a.body).sort()).toEqual(Object.keys(b.body).sort());
   });

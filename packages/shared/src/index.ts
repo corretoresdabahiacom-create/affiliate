@@ -21,9 +21,17 @@ export const emailSchema = z
   .email()
   .max(254);
 
+/**
+ * Versão dos Termos de Uso e da Política de Privacidade que o usuário aceita ao entrar.
+ * Mude quando o texto mudar de forma relevante: quem aceitou uma versão anterior aceita de novo no próximo login.
+ */
+export const TERMS_VERSION = "2026-12-14";
+
 export const loginRequestSchema = z.object({
   email: emailSchema,
   locale: z.enum(LOCALES).optional(),
+  /** Caixa "Li e aceito os Termos e a Política de Privacidade". O servidor recusa o login sem ela. */
+  acceptTerms: z.boolean().optional(),
 });
 export type LoginRequest = z.infer<typeof loginRequestSchema>;
 

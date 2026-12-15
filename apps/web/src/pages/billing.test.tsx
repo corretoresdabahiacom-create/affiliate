@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "../App";
 import { AuthProvider } from "../auth";
 import { I18nProvider } from "../i18n";
+import { resetCompanyCache } from "../components/useCompany";
 
 type Handler = (url: string, init?: RequestInit) => { status: number; body: unknown };
 function mockFetch(handler: Handler) {
@@ -153,5 +154,22 @@ describe("admin: receita", () => {
     await userEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() => expect(posted).toEqual({ userId: "u9", planId: "pro", amountCents: 4900, currency: "USD" }));
     expect(await screen.findByText("Pagamento registrado.")).toBeInTheDocument();
+  });
+  it("mostra o FAQ de cancelamento e reembolso com o contato da empresa", async () => {
+    resetCompanyCache();
+    mockFetch(base(meUser, (url) => {
+      if (url === "/api/billing") return { status: 200, body: info() };
+      if (url === "/api/legal") return { status: 200, body: { operatorName: "Empresa Teste Ltda", contactEmail: "suporte@empresa.test" } };
+      return { status: 404, body: {} };
+    }));
+    renderApp("/billing");
+    expect(await screen.findByRole("heading", { name: "Cancelamento e reembolso" })).toBeInTheDocument();
+    expect(screen.getByText("Posso pedir reembolso?")).toBeInTheDocument();
+    expect(screen.getByText(/Em até 7 dias corridos da primeira contratação/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText(/Escreva para suporte@empresa\.test/)).toBeInTheDocument());
+    expect(screen.getByRole("link", { name: "Regras completas nos Termos de Uso" })).toHaveAttribute("href", "/terms#reembolso");
+    // O nome do administrador também vai para o rodapé.
+    expect(screen.getByTestId("company-info")).toHaveTextContent("Empresa Teste Ltda");
+    resetCompanyCache();
   });
 });

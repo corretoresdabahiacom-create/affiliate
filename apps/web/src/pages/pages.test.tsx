@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -61,11 +61,12 @@ describe("páginas", () => {
     renderApp("/login");
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("E-mail"), "ana@example.com");
+    await user.click(screen.getByRole("checkbox", { name: /Li e aceito os Termos de Uso e a Política de Privacidade/ }));
     await user.click(screen.getByRole("button", { name: "Receber link de acesso" }));
     expect(await screen.findByRole("status")).toHaveTextContent("link chegará");
     const call = fetchFn.mock.calls.find(([u]) => u === "/api/auth/login")!;
     expect((call[1]!.headers as Record<string, string>)["x-requested-with"]).toBe("fetch");
-    expect(JSON.parse(call[1]!.body as string)).toEqual({ email: "ana@example.com", locale: "pt-BR" });
+    expect(JSON.parse(call[1]!.body as string)).toEqual({ email: "ana@example.com", locale: "pt-BR", acceptTerms: true });
   });
 
   it("limite de tentativas mostra mensagem própria", async () => {
@@ -73,8 +74,40 @@ describe("páginas", () => {
     renderApp("/login");
     const user = userEvent.setup();
     await user.type(await screen.findByLabelText("E-mail"), "ana@example.com");
+    await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Receber link de acesso" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Muitas tentativas");
+  });
+
+  it("sem marcar o aceite dos Termos, não pede o link", async () => {
+    const fetchFn = mockFetch((url) => (url === "/api/me" ? { status: 401, body: {} } : { status: 200, body: { ok: true } }));
+    renderApp("/login");
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText("E-mail"), "ana@example.com");
+    const box = screen.getByRole("checkbox");
+    expect(box).not.toBeChecked();
+    expect(box).toBeRequired();
+    fireEvent.submit(screen.getByRole("button", { name: "Receber link de acesso" }).closest("form")!);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Termos de Uso e a Política de Privacidade");
+    expect(fetchFn.mock.calls.some(([u]) => u === "/api/auth/login")).toBe(false);
+  });
+
+  it("rodapé do login mostra os dados da empresa e o link de reembolso", async () => {
+    mockFetch((url) => (url === "/api/me" ? { status: 401, body: {} } : url === "/api/legal" ? { status: 200, body: { operatorName: null, contactEmail: null } } : { status: 404, body: {} }));
+    renderApp("/login");
+    const info = await screen.findByTestId("company-info");
+    expect(info).toHaveTextContent("[RAZÃO SOCIAL]");
+    expect(info).toHaveTextContent("CNPJ [CNPJ]");
+    expect(screen.getByRole("link", { name: "Cancelamento e reembolso" })).toHaveAttribute("href", "/terms#reembolso");
+  });
+
+  it("Termos trazem a seção de reembolso e os dados da empresa no lugar do operador", async () => {
+    mockFetch((url) => (url === "/api/me" ? { status: 401, body: {} } : { status: 404, body: {} }));
+    renderApp("/terms");
+    expect(await screen.findByRole("heading", { name: "7. Cancelamento e reembolso" })).toBeInTheDocument();
+    expect(document.getElementById("reembolso")).not.toBeNull();
+    expect(screen.getByText(/operada por \[RAZÃO SOCIAL\], CNPJ \[CNPJ\], \[ENDEREÇO COMPLETO\]/)).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent("ainda não foram preenchidos");
   });
 
   it("login em inglês usa os textos em inglês", async () => {

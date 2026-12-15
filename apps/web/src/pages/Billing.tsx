@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, type BillingInfo } from "../api";
 import { errorMessage } from "../components/errors";
+import { useCompany } from "../components/useCompany";
+import { REFUND_WINDOW_DAYS } from "../company";
 import { useI18n, type MessageKey } from "../i18n";
 
 type Msg = { ok: boolean; text: string } | null;
@@ -10,6 +13,7 @@ export function Billing() {
   const { t, locale } = useI18n();
   const [info, setInfo] = useState<BillingInfo | null>(null);
   const [msg, setMsg] = useState<Msg>(null);
+  const co = useCompany();
   const load = useCallback(() => { api.billing().then(setInfo).catch((e) => setMsg({ ok: false, text: errorMessage(e, t) })); }, [t]);
   useEffect(load, [load]);
   const money = (cents: number, cur: string) => new Intl.NumberFormat(locale, { style: "currency", currency: cur }).format(cents / 100);
@@ -81,6 +85,22 @@ export function Billing() {
             </div>
           ))}
         </div>
+      </section>
+
+      <section className="card space-y-2" aria-labelledby="bl-faq">
+        <h2 id="bl-faq" className="font-medium">{t("billing.faq.title")}</h2>
+        {([
+          ["billing.faq.cancel.q", t("billing.faq.cancel.a")],
+          ["billing.faq.renew.q", t("billing.faq.renew.a")],
+          ["billing.faq.refund.q", t("billing.faq.refund.a", { n: REFUND_WINDOW_DAYS })],
+          ["billing.faq.how.q", t("billing.faq.how.a", { email: co.email })],
+        ] as const).map(([q, a]) => (
+          <details key={q} className="rounded-lg border border-slate-200 px-3 py-2">
+            <summary className="cursor-pointer text-sm font-medium">{t(q)}</summary>
+            <p className="mt-1 text-sm text-slate-700">{a}</p>
+          </details>
+        ))}
+        <Link className="text-sm underline" to="/terms#reembolso">{t("billing.faq.more")}</Link>
       </section>
 
       <section className="card space-y-2" aria-labelledby="bl-pay">
