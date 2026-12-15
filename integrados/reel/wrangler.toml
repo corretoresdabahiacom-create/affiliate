@@ -1,0 +1,23 @@
+# Publica o Reels inteiro (site + API de IAs) num só Worker do Cloudflare.
+# O Cloudflare lê este arquivo na raiz do repositório ao rodar `npx wrangler deploy`.
+name = "reel"                    # igual ao nome do seu Worker no Cloudflare (reel.corretoresdabahia-com.workers.dev)
+main = "edge/worker/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true              # garante o endereço público .workers.dev
+
+# Site estático (edge/site) servido pelo próprio Worker: não precisa de Pages.
+[assets]
+directory = "edge/site"
+
+# IA do Cloudflare (grátis, sem cartão): texto, imagem FLUX e voz reserva.
+[ai]
+binding = "AI"
+
+[vars]
+FIREBASE_PROJECT_ID = "nexusreel-40050"
+# Vazio = aceita o próprio site (mesma origem). Outras origens: separe por vírgula.
+ALLOWED_ORIGINS = ""
+# Chaves opcionais (cada uma ativa uma IA a mais), no painel: Settings > Variables and Secrets, ou
+#   npx wrangler secret put GROQ_API_KEY
+# ANTHROPIC_API_KEY, GEMINI_API_KEY, GROQ_API_KEY, MISTRAL_API_KEY, CEREBRAS_API_KEY, OPENROUTER_API_KEY,
+# GITHUB_MODELS_TOKEN, HF_API_KEY, POLLINATIONS_TOKEN
