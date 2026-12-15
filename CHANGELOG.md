@@ -1,5 +1,14 @@
 # Changelog
 
+## Não lançado — Segurança e LGPD (auditoria de 15/12/2026)
+- **Aparelhos conectados** em Configurações: lista (navegador · sistema, último uso), encerrar uma sessão ou todas as outras. API `/api/me/sessions`. O rótulo guarda só navegador e sistema, sem IP.
+- **Pedidos sobre seus dados (LGPD)**: protocolo, prazo de 15 dias, histórico e resposta; administração em `/api/admin/security/privacy-requests`. Entram na exportação da conta.
+- **Registro de incidentes** (só inserção, guarda ≥ 5 anos) em `/api/admin/security/incidents`. Não envia comunicações.
+- `POST /api/auth/verify` limitado a 30/h por IP; leitura da lista de usuários pelo admin passa a ser auditada.
+- CI: varredura de segredos (`scripts/scan-secrets.mjs`) e Dependabot.
+- Migração `0016_security_hardening.sql` (aditiva). Testes: API +19, web +4. Docs: `SECURITY_AUDIT_2026-12-15.md`, `INCIDENT_RESPONSE.md`, `LGPD.md`.
+- **Não feito**: MFA de administrador (aguarda aprovação), WAF, revisão jurídica.
+
 ## Não lançado — Conformidade legal (rodapé, reembolso, aceite)
 - **Dados da empresa num só lugar**: `apps/web/src/company.ts` com os marcadores `[RAZÃO SOCIAL]`, `[CNPJ]`, `[ENDEREÇO COMPLETO]`, `[E-MAIL DE CONTATO]` e `[TELEFONE]`. Aparecem no novo rodapé (`LegalFooter`) de todas as telas, do login e das páginas legais, e substituem `{operator}`/`{contact}` em Privacidade e Termos. Nome e e-mail definidos em Administração (`/api/legal`) continuam tendo prioridade. Enquanto houver marcador, as páginas legais mostram o aviso de versão de teste.
 - **Reembolso**: nova seção "7. Cancelamento e reembolso" nos Termos (PT/EN/ES, âncora `/terms#reembolso`) e FAQ em Plano e assinatura (cancelar, renovação, direito de arrependimento de 7 dias, como pedir). Seção "11. Mudanças nestes termos". Textos são rascunho para revisão jurídica. Preços, planos e pagamentos não mudaram.

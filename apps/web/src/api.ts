@@ -352,7 +352,16 @@ export interface PageDetail extends PageSummary {
   limits: { maxImages: number; maxImageBytes: number };
 }
 
+export interface SessionItem { id: string; device: string; createdAt: number; lastSeenAt: number; current: boolean }
+export type PrivacyKind = "access" | "correction" | "anonymization" | "portability" | "sharing_info" | "consent_revocation" | "other";
+export interface PrivacyRequestItem { id: string; kind: PrivacyKind; message: string | null; status: "open" | "in_progress" | "resolved" | "rejected"; createdAt: number; dueAt: number; resolvedAt: number | null; resolution: string | null }
+
 export const api = {
+  sessions: () => request<{ items: SessionItem[] }>("GET", "/api/me/sessions"),
+  endSession: (id: string) => request<{ ok: true }>("DELETE", `/api/me/sessions/${id}`),
+  endOtherSessions: () => request<{ ok: true; revoked: number }>("POST", "/api/me/sessions/revoke-others", {}),
+  privacyRequests: () => request<{ items: PrivacyRequestItem[]; deadlineDays: number }>("GET", "/api/me/privacy-requests"),
+  createPrivacyRequest: (kind: PrivacyKind, message?: string) => request<{ ok: true; id: string; dueAt: number }>("POST", "/api/me/privacy-requests", { kind, message }),
   me: () => request<Me>("GET", "/api/me"),
   requestLogin: (email: string, locale: string, acceptTerms: boolean) =>
     request<{ ok: true; devLink?: string }>("POST", "/api/auth/login", { email, locale, acceptTerms }),

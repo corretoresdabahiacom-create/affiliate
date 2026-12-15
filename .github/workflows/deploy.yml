@@ -21,6 +21,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Varredura de segredos versionados
+        run: node scripts/scan-secrets.mjs
       # Dependências de produção: crítica bloqueia; alta só avisa (ver docs/SECURITY.md sobre o zod 3 -> 4).
       - name: Auditoria de dependências (crítica bloqueia)
         run: npm audit --omit=dev --audit-level=critical --legacy-peer-deps

@@ -31,6 +31,8 @@ import { market } from "./market";
 import { orders } from "./orders";
 import { pages, publicPages } from "./pages";
 import { content } from "./content";
+import { adminSecurity, privacyRoutes, sessionRoutes } from "./security";
+import { deviceLabel } from "./devices";
 import { automation, inbound, unsubscribe } from "./automation";
 import { isBotUserAgent } from "@ai/shared";
 import type { AppBindings, Env, SessionUser } from "./types";
@@ -151,6 +153,8 @@ app.post("/api/auth/login", async (c) => {
 app.post("/api/auth/verify", async (c) => {
   const parsed = verifyRequestSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
+  // Defesa em profundidade: o link tem 256 bits, mas tentativas em massa do mesmo IP não têm motivo legítimo.
+  if (!(await allow(c.env.DB, `verify:ip:${c.req.header("cf-connecting-ip") ?? "unknown"}`, 30, 3600))) return c.json({ error: "rate_limited" }, 429);
 
   const now = Date.now();
   const hash = await sha256Hex(parsed.data.token);
@@ -207,8 +211,8 @@ app.post("/api/auth/verify", async (c) => {
   }
 
   const sessionToken = randomToken();
-  await c.env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)")
-    .bind(await sha256Hex(sessionToken), user.id, now, now + SESSION_TTL_MS)
+  await c.env.DB.prepare("INSERT INTO sessions (token_hash, user_id, created_at, expires_at, user_agent, last_seen_at) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(await sha256Hex(sessionToken), user.id, now, now + SESSION_TTL_MS, deviceLabel(c.req.header("user-agent")) || null, now)
     .run();
   await audit(c.env.DB, user.id, "auth.login", user.id);
 
@@ -333,6 +337,7 @@ async function exportOps(db: D1Database, userId: string) {
   );
   // Conexões: sem credenciais, só dados não secretos.
   const connections = (await db.prepare("SELECT id, provider, label, config, status, created_at FROM integration_connections WHERE user_id = ?").bind(userId).all()).results;
+  const privacyRequests = await q("privacy_requests");
   const supplierProducts = await q("supplier_products");
   const listings = await q("marketplace_listings");
   const orderRows = await q("marketplace_orders");
@@ -341,7 +346,7 @@ async function exportOps(db: D1Database, userId: string) {
   const inboundRows = ((await db.prepare("SELECT id, label, actions, created_at, last_used_at FROM inbound_hooks WHERE user_id = ?").bind(userId).all()).results);
   const subRow = (await db.prepare("SELECT plan_id, status, trial_ends_at, current_period_start, current_period_end, cancel_at_period_end, provider, created_at FROM subscriptions WHERE user_id = ?").bind(userId).first()) ?? null;
   const payRows = (await db.prepare("SELECT plan_id, amount_cents, currency, status, provider, provider_ref, period_start, period_end, paid_at, created_at FROM payments WHERE user_id = ? ORDER BY created_at").bind(userId).all()).results;
-  return { programs, programHistory, programDocs, links, linkClicks, campaigns, commissions, adjustments, adDrafts, contentPosts, salesPages, connections, supplierProducts, listings, orders: orderRows, subscription: subRow, payments: payRows, notifications: notificationRows, webhooks: webhookRows, inboundHooks: inboundRows };
+  return { programs, programHistory, programDocs, links, linkClicks, campaigns, commissions, adjustments, adDrafts, contentPosts, salesPages, privacyRequests, connections, supplierProducts, listings, orders: orderRows, subscription: subRow, payments: payRows, notifications: notificationRows, webhooks: webhookRows, inboundHooks: inboundRows };
 }
 
 app.get("/api/me/export", requireUser, async (c) => {
@@ -380,6 +385,7 @@ admin.get("/users", async (c) => {
     .bind(limit, offset)
     .all();
   const total = await c.env.DB.prepare("SELECT COUNT(*) AS n FROM users").first<{ n: number }>();
+  await audit(c.env.DB, c.get("user").id, "admin.users_listed", undefined, { limit, offset }); // acesso privilegiado a dados pessoais fica registrado
   return c.json({ users: results, total: total?.n ?? 0 });
 });
 
@@ -465,7 +471,10 @@ admin.put("/plans/:id", async (c) => {
 });
 
 app.route("/api/admin/billing", adminBilling);
+app.route("/api/admin/security", adminSecurity);
 app.route("/api/admin", admin);
+app.route("/api/me/sessions", sessionRoutes);
+app.route("/api/me/privacy-requests", privacyRoutes);
 app.route("/api/billing", billing);
 app.route("/api/analytics", analytics);
 app.route("/api/catalog", catalog);

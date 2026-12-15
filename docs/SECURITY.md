@@ -29,7 +29,7 @@
 
 ## O que NÃO foi feito / riscos residuais
 - Os textos de Privacidade e Termos são um **modelo** escrito a partir do que o sistema faz. Antes de operar comercialmente, revise com assessoria jurídica (LGPD, e GDPR/CCPA se houver usuários fora do Brasil) e preencha operador e contato em Admin > Privacidade e termos.
-- Sem 2FA: o login é por link no e-mail; a segurança da conta é a do e-mail do usuário.
+- Sem 2FA/MFA (inclusive para administradores): ver `docs/SECURITY_AUDIT_2026-12-15.md` §6.
 - Sem teste de invasão externo. As verificações acima são automáticas e de revisão.
 - Cabeçalho CSP do frontend usa `style-src 'unsafe-inline'` (estilos inline do React). Scripts não têm exceção.
 - Excluir a conta apaga também os pagamentos (cascata); avalie retenção fiscal.
@@ -40,3 +40,6 @@
 2. Avaliar: consultar `audit_logs` (Admin > Auditoria).
 3. Comunicar: titulares e ANPD quando houver risco relevante (LGPD art. 48).
 4. Restaurar se necessário: `docs/BACKUP.md`.
+
+## Atualização 15/12/2026
+Sessões/aparelhos, pedidos de titulares com protocolo, registro de incidentes (só inserção), limite em `/api/auth/verify`, auditoria de leitura de usuários pelo admin, varredura de segredos e Dependabot. Detalhes, matriz de requisitos e pendências: `docs/SECURITY_AUDIT_2026-12-15.md`, `docs/INCIDENT_RESPONSE.md`, `docs/LGPD.md`.
