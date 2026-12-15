@@ -5,6 +5,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { z } from "zod";
 import {
   DEFAULT_LOCALE,
+  TERMS_VERSION,
   loginRequestSchema,
   profileSchema,
   roleUpdateSchema,
@@ -121,6 +122,8 @@ app.post("/api/auth/login", async (c) => {
   if (!parsed.success) return c.json({ error: "invalid_input" }, 400);
   const { email } = parsed.data;
   const locale: Locale = parsed.data.locale ?? DEFAULT_LOCALE;
+  // Checkbox obrigatório: sem aceitar os Termos e a Política de Privacidade não há link de acesso.
+  if (parsed.data.acceptTerms !== true) return c.json({ error: "terms_required" }, 400);
 
   const ip = c.req.header("cf-connecting-ip") ?? "unknown";
   const okIp = await allow(c.env.DB, `login:ip:${ip}`, 10, 3600);
@@ -132,9 +135,9 @@ app.post("/api/auth/login", async (c) => {
 
   const token = randomToken();
   await c.env.DB.prepare(
-    "INSERT INTO login_tokens (token_hash, email, locale, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
+    "INSERT INTO login_tokens (token_hash, email, locale, created_at, expires_at, terms_version) VALUES (?, ?, ?, ?, ?, ?)",
   )
-    .bind(await sha256Hex(token), email, locale, now, now + LOGIN_TTL_MS)
+    .bind(await sha256Hex(token), email, locale, now, now + LOGIN_TTL_MS, TERMS_VERSION)
     .run();
 
   const url = `${c.env.APP_URL.replace(/\/$/, "")}/auth/verify?token=${token}`;
@@ -160,35 +163,35 @@ app.post("/api/auth/verify", async (c) => {
     .run();
   if (consumed.meta.changes !== 1) return c.json({ error: "invalid_or_expired_token" }, 400);
 
-  const tokenRow = await c.env.DB.prepare("SELECT email, locale FROM login_tokens WHERE token_hash = ?")
+  const tokenRow = await c.env.DB.prepare("SELECT email, locale, terms_version FROM login_tokens WHERE token_hash = ?")
     .bind(hash)
-    .first<{ email: string; locale: Locale }>();
+    .first<{ email: string; locale: Locale; terms_version: string | null }>();
   if (!tokenRow) return c.json({ error: "invalid_or_expired_token" }, 400);
 
   const shouldBeAdmin = adminEmails(c.env).includes(tokenRow.email);
-  let user = await c.env.DB.prepare("SELECT id, email, role, plan_id FROM users WHERE email = ?")
+  // Links pedidos antes do checkbox não trazem aceite: não criam conta nem renovam o aceite.
+  const acceptedVersion = tokenRow.terms_version;
+  let user = await c.env.DB.prepare("SELECT id, email, role, plan_id, terms_version FROM users WHERE email = ?")
     .bind(tokenRow.email)
-    .first<{ id: string; email: string; role: Role; plan_id: string }>();
+    .first<{ id: string; email: string; role: Role; plan_id: string; terms_version: string | null }>();
+  if (!user && !acceptedVersion) return c.json({ error: "terms_required" }, 400);
 
   if (!user) {
     const id = crypto.randomUUID();
     const role: Role = shouldBeAdmin ? "admin" : "user";
     await c.env.DB.batch([
-      c.env.DB.prepare("INSERT INTO users (id, email, role, created_at, last_login_at) VALUES (?, ?, ?, ?, ?)").bind(
-        id,
-        tokenRow.email,
-        role,
-        now,
-        now,
-      ),
+      c.env.DB.prepare(
+        "INSERT INTO users (id, email, role, created_at, last_login_at, terms_version, terms_accepted_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      ).bind(id, tokenRow.email, role, now, now, acceptedVersion, now),
       c.env.DB.prepare("INSERT INTO user_profiles (user_id, locale, updated_at) VALUES (?, ?, ?)").bind(
         id,
         tokenRow.locale,
         now,
       ),
     ]);
-    user = { id, email: tokenRow.email, role, plan_id: "free" };
+    user = { id, email: tokenRow.email, role, plan_id: "free", terms_version: acceptedVersion };
     await audit(c.env.DB, id, "user.created", id);
+    await audit(c.env.DB, id, "terms.accepted", id, { version: acceptedVersion });
   } else {
     if (shouldBeAdmin && user.role !== "admin") {
       await c.env.DB.prepare("UPDATE users SET role = 'admin' WHERE id = ?").bind(user.id).run();
@@ -196,6 +199,11 @@ app.post("/api/auth/verify", async (c) => {
       await audit(c.env.DB, user.id, "user.role_bootstrap", user.id, { role: "admin" });
     }
     await c.env.DB.prepare("UPDATE users SET last_login_at = ? WHERE id = ?").bind(now, user.id).run();
+    // Primeiro aceite de quem já tinha conta, ou aceite de uma versão nova dos Termos.
+    if (acceptedVersion && user.terms_version !== acceptedVersion) {
+      await c.env.DB.prepare("UPDATE users SET terms_version = ?, terms_accepted_at = ? WHERE id = ?").bind(acceptedVersion, now, user.id).run();
+      await audit(c.env.DB, user.id, "terms.accepted", user.id, { version: acceptedVersion });
+    }
   }
 
   const sessionToken = randomToken();
@@ -338,7 +346,7 @@ async function exportOps(db: D1Database, userId: string) {
 
 app.get("/api/me/export", requireUser, async (c) => {
   const user = c.get("user");
-  const created = await c.env.DB.prepare("SELECT created_at, last_login_at FROM users WHERE id = ?")
+  const created = await c.env.DB.prepare("SELECT created_at, last_login_at, terms_version, terms_accepted_at FROM users WHERE id = ?")
     .bind(user.id)
     .first();
   return c.json({

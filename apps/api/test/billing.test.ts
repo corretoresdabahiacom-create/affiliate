@@ -17,7 +17,7 @@ async function call(path: string, o: Opts = {}) {
 }
 async function login(email: string) {
   const h = (ip: string) => ({ "content-type": "application/json", "x-requested-with": "fetch", "cf-connecting-ip": ip });
-  const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.31.0.${++counter % 250}`), body: JSON.stringify({ email }) }, env);
+  const r1 = await app.request("/api/auth/login", { method: "POST", headers: h(`10.31.0.${++counter % 250}`), body: JSON.stringify({ email, acceptTerms: true }) }, env);
   const token = new URL(((await r1.json()) as any).devLink).searchParams.get("token")!;
   const r2 = await app.request("/api/auth/verify", { method: "POST", headers: h(`10.31.1.${counter % 250}`), body: JSON.stringify({ token }) }, env);
   return r2.headers.get("set-cookie")!.split(";")[0]!;

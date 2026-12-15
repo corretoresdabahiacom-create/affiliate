@@ -3,12 +3,14 @@ import { Navigate, Link } from "react-router-dom";
 import { api, ApiError } from "../api";
 import { useAuth } from "../auth";
 import { LanguageSelect } from "../components/Layout";
+import { LegalFooter } from "../components/LegalFooter";
 import { useI18n } from "../i18n";
 
 export function Login() {
   const { t, locale } = useI18n();
   const { me } = useAuth();
   const [email, setEmail] = useState("");
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [devLink, setDevLink] = useState<string | null>(null);
@@ -18,14 +20,19 @@ export function Login() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!accepted) {
+      setError(t("login.error.terms"));
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const res = await api.requestLogin(email.trim(), locale);
+      const res = await api.requestLogin(email.trim(), locale, accepted);
       setSent(true);
       setDevLink(res.devLink ?? null);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) setError(t("login.error.invalid"));
+      if (err instanceof ApiError && err.code === "terms_required") setError(t("login.error.terms"));
+      else if (err instanceof ApiError && err.status === 400) setError(t("login.error.invalid"));
       else if (err instanceof ApiError && err.status === 429) setError(t("login.error.rate"));
       else setError(t("common.error"));
     } finally {
@@ -68,6 +75,24 @@ export function Login() {
                 onChange={(e) => setEmail(e.target.value)}
               />
             </div>
+            <div className="flex items-start gap-2">
+              <input
+                id="accept-terms"
+                type="checkbox"
+                required
+                className="mt-0.5 h-4 w-4 shrink-0"
+                checked={accepted}
+                onChange={(e) => setAccepted(e.target.checked)}
+              />
+              <label htmlFor="accept-terms" className="text-sm text-slate-700">
+                {t("login.accept.before")}{" "}
+                <Link className="underline" to="/terms" target="_blank">{t("login.accept.terms")}</Link>{" "}
+                {t("login.accept.and")}{" "}
+                <Link className="underline" to="/privacy" target="_blank">{t("login.accept.privacy")}</Link>
+                {t("login.accept.after")}
+              </label>
+            </div>
+            <p className="text-xs text-slate-500">{t("login.collection")}</p>
             {error && (
               <p role="alert" className="text-sm text-red-600">
                 {error}
@@ -79,7 +104,7 @@ export function Login() {
           </form>
         )}
       </div>
-      <p className="mt-4 text-center text-xs text-slate-500">{t("app.disclaimer")} · <Link className="underline" to="/privacy">{t("legal.privacy")}</Link> · <Link className="underline" to="/terms">{t("legal.terms")}</Link></p>
+      <LegalFooter className="mt-4 text-center" />
     </div>
   );
 }

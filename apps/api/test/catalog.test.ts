@@ -16,7 +16,7 @@ async function login(email: string) {
   const r1 = await app.request("/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json", "x-requested-with": "fetch", "cf-connecting-ip": `10.8.0.${++counter % 250}` },
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ email, acceptTerms: true }),
   }, env);
   const { devLink } = (await r1.json()) as any;
   const token = new URL(devLink).searchParams.get("token")!;

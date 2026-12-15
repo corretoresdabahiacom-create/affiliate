@@ -354,8 +354,8 @@ export interface PageDetail extends PageSummary {
 
 export const api = {
   me: () => request<Me>("GET", "/api/me"),
-  requestLogin: (email: string, locale: string) =>
-    request<{ ok: true; devLink?: string }>("POST", "/api/auth/login", { email, locale }),
+  requestLogin: (email: string, locale: string, acceptTerms: boolean) =>
+    request<{ ok: true; devLink?: string }>("POST", "/api/auth/login", { email, locale, acceptTerms }),
   verify: (token: string) => request<{ ok: true }>("POST", "/api/auth/verify", { token }),
   logout: () => request<{ ok: true }>("POST", "/api/auth/logout"),
   saveProfile: (p: Partial<ProfileInput>) => request<{ ok: true }>("PUT", "/api/me/profile", p),

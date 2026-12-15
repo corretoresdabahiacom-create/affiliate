@@ -1,5 +1,12 @@
 # Changelog
 
+## Não lançado — Conformidade legal (rodapé, reembolso, aceite)
+- **Dados da empresa num só lugar**: `apps/web/src/company.ts` com os marcadores `[RAZÃO SOCIAL]`, `[CNPJ]`, `[ENDEREÇO COMPLETO]`, `[E-MAIL DE CONTATO]` e `[TELEFONE]`. Aparecem no novo rodapé (`LegalFooter`) de todas as telas, do login e das páginas legais, e substituem `{operator}`/`{contact}` em Privacidade e Termos. Nome e e-mail definidos em Administração (`/api/legal`) continuam tendo prioridade. Enquanto houver marcador, as páginas legais mostram o aviso de versão de teste.
+- **Reembolso**: nova seção "7. Cancelamento e reembolso" nos Termos (PT/EN/ES, âncora `/terms#reembolso`) e FAQ em Plano e assinatura (cancelar, renovação, direito de arrependimento de 7 dias, como pedir). Seção "11. Mudanças nestes termos". Textos são rascunho para revisão jurídica. Preços, planos e pagamentos não mudaram.
+- **Checkbox de aceite obrigatório no login**: "Li e aceito os Termos de Uso e a Política de Privacidade", com aviso de coleta. `POST /api/auth/login` recusa sem `acceptTerms: true` (400 `terms_required`); o link guarda a versão aceita (`TERMS_VERSION` em `@ai/shared`, hoje `2026-12-14`) e a validação grava `users.terms_version`/`terms_accepted_at` com auditoria `terms.accepted`. Quem já tinha conta registra o aceite no próximo login. Link antigo sem aceite não cria conta nova. O aceite entra em `/api/me/export`.
+- Migração `0015_terms_acceptance.sql` (colunas novas em `login_tokens` e `users`).
+- Testes: API +4, web +4.
+
 ## Não lançado — Semana de conteúdo e novo visual
 - **Semana de conteúdo** (`/week`, API `/api/content`): plano semanal de até 21 posts (7 por dia no máximo de 3 plataformas: Instagram, TikTok, YouTube), com aprovação humana obrigatória. Aprovar exige roteiro e, se houver link de afiliado, divulgação confirmada. Editar conteúdo já aprovado devolve o post a "ideia". "Agendado" e "publicado" são marcações do usuário: o sistema não publica nada. Métricas são digitadas pelo usuário (sem integração verificada com as plataformas); o ranking aparece sempre e as tendências (melhor plataforma/dia) só com 3 ou mais posts medidos. Inclui prompt pronto para o Claude montar a semana.
 - Migração `0013_content_posts.sql` (tabela `content_posts`; entra em `/api/me/export` como `contentPosts` e some com a conta).

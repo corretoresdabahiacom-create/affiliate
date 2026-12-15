@@ -1,6 +1,8 @@
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
+import { TERMS_VERSION } from "@ai/shared";
 import { app } from "../src/app";
+import { sha256Hex } from "../src/crypto";
 
 let counter = 0;
 const uniq = () => `${Date.now()}-${++counter}`;
@@ -22,7 +24,7 @@ async function call(path: string, o: Opts = {}) {
 
 /** Faz o fluxo completo de login e devolve o cookie de sessão. */
 async function login(email: string, ip?: string) {
-  const r1 = await call("/api/auth/login", { method: "POST", body: { email }, ip });
+  const r1 = await call("/api/auth/login", { method: "POST", body: { email, acceptTerms: true }, ip });
   expect(r1.status).toBe(200);
   const { devLink } = (await r1.json()) as { devLink: string };
   const token = new URL(devLink).searchParams.get("token")!;
@@ -46,14 +48,14 @@ describe("saúde e proteção básica", () => {
   });
 
   it("bloqueia POST sem o cabeçalho anti-CSRF", async () => {
-    const r = await call("/api/auth/login", { method: "POST", body: { email: "a@b.com" }, csrf: false });
+    const r = await call("/api/auth/login", { method: "POST", body: { email: "a@b.com", acceptTerms: true }, csrf: false });
     expect(r.status).toBe(403);
   });
 
   it("bloqueia POST com Origin de outro site", async () => {
     const r = await call("/api/auth/login", {
       method: "POST",
-      body: { email: "a@b.com" },
+      body: { email: "a@b.com", acceptTerms: true },
       origin: "https://evil.example",
     });
     expect(r.status).toBe(403);
@@ -79,7 +81,7 @@ describe("autenticação por link mágico", () => {
 
   it("o cookie de sessão é HttpOnly e SameSite=Lax", async () => {
     const email = `cookie-${uniq()}@example.com`;
-    const r1 = await call("/api/auth/login", { method: "POST", body: { email } });
+    const r1 = await call("/api/auth/login", { method: "POST", body: { email, acceptTerms: true } });
     const token = new URL(((await r1.json()) as any).devLink).searchParams.get("token")!;
     const r2 = await call("/api/auth/verify", { method: "POST", body: { token } });
     const sc = r2.headers.get("set-cookie")!.toLowerCase();
@@ -109,7 +111,7 @@ describe("autenticação por link mágico", () => {
   });
 
   it("e-mail inválido devolve 400", async () => {
-    const r = await call("/api/auth/login", { method: "POST", body: { email: "invalido" } });
+    const r = await call("/api/auth/login", { method: "POST", body: { email: "invalido", acceptTerms: true } });
     expect(r.status).toBe(400);
   });
 
@@ -117,7 +119,7 @@ describe("autenticação por link mágico", () => {
     const email = `limit-${uniq()}@example.com`;
     const statuses: number[] = [];
     for (let i = 0; i < 6; i++) {
-      const r = await call("/api/auth/login", { method: "POST", body: { email }, ip: `172.16.0.${i + 1}` });
+      const r = await call("/api/auth/login", { method: "POST", body: { email, acceptTerms: true }, ip: `172.16.0.${i + 1}` });
       statuses.push(r.status);
     }
     expect(statuses.slice(0, 5).every((s) => s === 200)).toBe(true);
@@ -293,5 +295,55 @@ describe("integridade do banco", () => {
     await expect(
       env.DB.prepare("INSERT INTO users (id, email, role, created_at) VALUES ('x', 'x@x.com', 'root', 1)").run(),
     ).rejects.toThrow();
+  });
+});
+
+describe("aceite dos Termos e da Política de Privacidade", () => {
+  it("recusa o pedido de link sem o checkbox de aceite", async () => {
+    const email = `noterms-${uniq()}@example.com`;
+    for (const body of [{ email }, { email, acceptTerms: false }]) {
+      const r = await call("/api/auth/login", { method: "POST", body });
+      expect(r.status).toBe(400);
+      expect(((await r.json()) as any).error).toBe("terms_required");
+    }
+    const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM login_tokens WHERE email = ?").bind(email).first<{ n: number }>();
+    expect(row!.n).toBe(0);
+  });
+
+  it("grava a versão aceita e a data na conta nova, com registro de auditoria", async () => {
+    const email = `terms-${uniq()}@example.com`;
+    const { body } = await login(email);
+    const u = await env.DB.prepare("SELECT terms_version, terms_accepted_at FROM users WHERE id = ?")
+      .bind(body.user.id)
+      .first<{ terms_version: string; terms_accepted_at: number }>();
+    expect(u!.terms_version).toBe(TERMS_VERSION);
+    expect(u!.terms_accepted_at).toBeGreaterThan(0);
+    const a = await env.DB.prepare("SELECT COUNT(*) AS n FROM audit_logs WHERE user_id = ? AND action = 'terms.accepted'")
+      .bind(body.user.id)
+      .first<{ n: number }>();
+    expect(a!.n).toBe(1);
+  });
+
+  it("registra o aceite de quem já tinha conta e ainda não tinha aceitado", async () => {
+    const email = `legacy-${uniq()}@example.com`;
+    const { body } = await login(email);
+    await env.DB.prepare("UPDATE users SET terms_version = NULL, terms_accepted_at = NULL WHERE id = ?").bind(body.user.id).run();
+    await login(email);
+    const u = await env.DB.prepare("SELECT terms_version FROM users WHERE id = ?").bind(body.user.id).first<{ terms_version: string }>();
+    expect(u!.terms_version).toBe(TERMS_VERSION);
+  });
+
+  it("link antigo, pedido sem aceite, não cria conta", async () => {
+    const email = `oldlink-${uniq()}@example.com`;
+    const token = `old-${"t".repeat(40)}-${uniq()}`;
+    const now = Date.now();
+    await env.DB.prepare("INSERT INTO login_tokens (token_hash, email, locale, created_at, expires_at) VALUES (?, ?, 'pt-BR', ?, ?)")
+      .bind(await sha256Hex(token), email, now, now + 60_000)
+      .run();
+    const r = await call("/api/auth/verify", { method: "POST", body: { token } });
+    expect(r.status).toBe(400);
+    expect(((await r.json()) as any).error).toBe("terms_required");
+    const u = await env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE email = ?").bind(email).first<{ n: number }>();
+    expect(u!.n).toBe(0);
   });
 });
